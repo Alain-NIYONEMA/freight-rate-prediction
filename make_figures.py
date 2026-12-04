@@ -49,9 +49,9 @@ def main() -> None:
     axis.set_yscale("log")
     axis.set_xlabel("Posted rate per mile ($, log scale)", color=MUTED)
     axis.set_ylabel("Loads (log scale)", color=MUTED)
-    axis.annotate("~1% priced 2-12x too high", xy=(7, 3), xytext=(4.5, 300), color=TEXT, fontsize=9,
+    axis.annotate("~0.7% priced 2-5x too high", xy=(7, 3), xytext=(4.5, 300), color=TEXT, fontsize=9,
                   arrowprops=dict(arrowstyle="-", color=MUTED))
-    axis.annotate("~0.7% priced 0.15-0.5x too low", xy=(0.55, 3), xytext=(0.32, 300), color=TEXT, fontsize=9,
+    axis.annotate("~0.7% priced 0.2-0.45x too low", xy=(0.55, 3), xytext=(0.32, 300), color=TEXT, fontsize=9,
                   arrowprops=dict(arrowstyle="-", color=MUTED))
     style(axis, "Rate per mile: a tight core plus corrupted labels in both tails")
     save(figure, "rate_per_mile.png")

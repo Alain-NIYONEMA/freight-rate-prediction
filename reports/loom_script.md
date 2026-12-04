@@ -11,7 +11,7 @@ Hi, I'm Alain. This is my freight rate model. It predicts all 12,000 validation 
 - Two things shaped the whole design: validation is November–December while training stops on October 31, and 8 validation cities never appear in training.
 
 **0:45 Data quality (30 s)** *(show the rate-per-mile histogram)*
-- About 1.4% of rates are corrupted, 2 to 12 times too high or too low. You can see the clean gap here. A trimmed log-linear fit flags them and I drop them from training.
+- About 1.4% of rates are corrupted, roughly 2 to 5 times too high or a fifth to half of what they should be. You can see the clean gap here. A trimmed log-linear fit flags them and I drop them from training.
 - Negative weights are sign errors, so I take the absolute value. Missing market index gets the same-day median. December rows get coordinates from the city lookup and their market index from validation.csv.
 
 **1:15 Model choice (30 s)** *(show the time-effect chart)*

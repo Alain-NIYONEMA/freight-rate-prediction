@@ -39,7 +39,7 @@ python make_figures.py
 ## Approach in brief
 
 1. **Cleaning**: 437 negative weights are sign errors (taken as absolute values); missing market index is filled with that day's median across all loads; missing weight is left to LightGBM's native handling; December rows get coordinates from the city lookup and their market index from the matching dates in `validation.csv`.
-2. **Label outliers**: about 1.4% of rates are 2–12× too high or too low. A trimmed log-linear fit flags rows more than 0.30 log-points (~35%) off and they are excluded from training.
+2. **Label outliers**: about 1.4% of rates are roughly 2–5× too high or 0.2–0.45× too low. A trimmed log-linear fit flags rows more than 0.30 log-points (~35%) off and they are excluded from training.
 3. **Time**: rates drift up about 6% from January to October after controlling for everything else. Trees cannot extrapolate this, so a fortnightly time effect is removed before boosting and the mean of the last 8 weeks is carried into November–December.
 4. **Model**: LightGBM, Huber loss on log(rate), no city IDs (coordinates only), averaged over 3 seeds.
 5. **Split**: forward-in-time, because the validation set is November–December and training ends October 31. A random 5-fold split reports $33 MAE, which is optimistic.
