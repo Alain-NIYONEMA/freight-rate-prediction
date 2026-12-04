@@ -30,7 +30,7 @@ python make_figures.py
 | Path | Purpose |
 |---|---|
 | `src/features.py` | Cleaning (weight sign fix, market-index imputation, city coordinates) and feature engineering |
-| `src/model.py` | `FreightRateModel`: robust linear pre-fit for outliers and time effect, then a LightGBM ensemble on log rate |
+| `src/model.py` | `FreightRateModel`: trimmed linear pre-fit that flags outliers and estimates the time effect, then a LightGBM ensemble on log rate |
 | `src/evaluation.py` | Metrics and time-based split helpers |
 | `train.py` | Validation, final training and prediction files |
 | `make_figures.py` | Report figures in `reports/figures/` |
@@ -38,8 +38,8 @@ python make_figures.py
 
 ## Approach in brief
 
-1. **Cleaning**: 437 negative weights are sign errors (taken as absolute values); missing market index is filled with that day's median across all loads; missing weight is left to LightGBM's native handling; December rows get coordinates from the city lookup and their market index from the matching dates in `validation.csv`.
-2. **Label outliers**: about 1.4% of rates are roughly 2–5× too high or 0.2–0.45× too low. A trimmed log-linear fit flags rows more than 0.30 log-points (~35%) off and they are excluded from training.
-3. **Time**: rates drift up about 6% from January to October after controlling for everything else. Trees cannot extrapolate this, so a fortnightly time effect is removed before boosting and the mean of the last 8 weeks is carried into November–December.
+1. **Cleaning**: 437 negative weights are sign errors, so the pipeline takes their absolute value. Missing market index gets that day's median across all loads. Missing weight stays missing, and LightGBM handles it natively. December rows get coordinates from the city lookup and their market index from the matching dates in `validation.csv`.
+2. **Label outliers**: about 1.4% of rates are roughly 2–5× too high or 0.2–0.45× too low. A trimmed log-linear fit flags rows more than 0.30 log-points (~35%) off, and training skips them.
+3. **Time**: rates drift up about 6% from January to October after controlling for everything else. Trees can't extrapolate that. The model removes a fortnightly time effect before boosting and carries the mean of the last 8 weeks into November–December.
 4. **Model**: LightGBM, Huber loss on log(rate), no city IDs (coordinates only), averaged over 3 seeds.
-5. **Split**: forward-in-time, because the validation set is November–December and training ends October 31. A random 5-fold split reports $33 MAE, which is optimistic.
+5. **Split**: forward in time, because the validation set is November–December and training ends October 31. A random 5-fold split reports $33 MAE, but that's optimistic.

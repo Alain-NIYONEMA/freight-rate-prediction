@@ -52,19 +52,19 @@ function table(header, rows, widths, leftCols = [0]) {
 
 const children = [
   new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun("Freight Rate Prediction")] }),
-  p([new TextRun({ text: "Machine Learning Engineer assessment — Alain Lambert Niyonema — December 2026", color: "555555" })]),
+  p([new TextRun({ text: "Machine Learning Engineer assessment, Alain Lambert Niyonema, December 2026", color: "555555" })]),
 
   h1("Summary"),
-  p("The model predicts posted rates with a mean absolute error of $45–65 (1.8–2.8%) on the two months after each training cut-off. A simple $/mile baseline scores $154–175 (8–9%). The final model is a LightGBM ensemble on log(rate), trained after removing corrupted labels and a slow time drift. All 12,000 validation loads and the 31 December rows were predicted, and both files pass the provided score.py."),
+  p("My model predicts posted rates with a mean absolute error of $45–65 (1.8–2.8%) on the two months after each training cut-off. A simple $/mile baseline scores $154–175 (8–9%) on the same months. The final model is a LightGBM ensemble on log(rate). Before training it, I removed corrupted labels and a slow time drift. I predicted all 12,000 validation loads and the 31 December rows, and both files pass the provided score.py."),
 
   h1("1. What the data looks like"),
-  bullet([b("48,000 labeled loads"), t(" from 1 Jan to 31 Oct 2025, 64 cities, 4,014 lanes, three equipment types (Dry Van 57%, Reefer 25%, Flatbed 18%).")]),
-  bullet([b("Validation is later in time: "), t("the 12,000 loads to predict are dated 1 Nov – 31 Dec 2025, so this is a forecasting problem, not interpolation.")]),
-  bullet([b("New cities: "), t("8 cities in validation (Allentown, Charlotte, Chicago, Jackson, Knoxville, Laredo, Norfolk, San Diego) never appear in training. They touch 1,447 validation loads (12%).")]),
-  bullet([b("Distance dominates: "), t("log(rate) is close to 0.88 × log(distance). Reefer costs about 12% more than Dry Van and Flatbed about 8% more.")]),
-  bullet([b("Market index matters per load: "), t("each load has its own index around a shared daily level, which moves seasonally (0.77–1.40) and on a 7-day cycle. Rates move about 0.14% for each 1% change in the index.")]),
-  bullet([b("Quote signal has a U-shaped effect: "), t("rates rise when it is far from about 2.05 in either direction, so the squared distance from 2.05 is used as a feature.")]),
-  bullet([b("A time drift remains: "), t("after controlling for all of the above, rates rise about 6% from January to October (chart in section 3).")]),
+  p("The labeled data has 48,000 loads from 1 Jan to 31 Oct 2025. They cover 64 cities, 4,014 lanes and three equipment types: Dry Van 57%, Reefer 25% and Flatbed 18%."),
+  p("The first thing I checked was the dates, and it changed how I approached everything else. The 12,000 loads I have to predict are dated 1 Nov to 31 Dec 2025, all after the training data ends. So this isn't interpolation. It's a forecasting problem. And 8 cities in validation (Allentown, Charlotte, Chicago, Jackson, Knoxville, Laredo, Norfolk, San Diego) never appear in training. They touch 1,447 validation loads, about 12%."),
+  p("The other findings are easier to list:"),
+  bullet([b("Distance dominates. "), t("log(rate) is close to 0.88 × log(distance). Reefer costs about 12% more than Dry Van, and Flatbed about 8% more.")]),
+  bullet([b("Market index matters per load. "), t("Each load has its own index around a shared daily level. That level moves seasonally (0.77–1.40) and on a 7-day cycle. Rates move about 0.14% for each 1% change in the index.")]),
+  bullet([b("Quote signal has a U-shaped effect. "), t("Rates rise when it's far from about 2.05 in either direction, so I use the squared distance from 2.05 as a feature.")]),
+  bullet([b("A time drift remains. "), t("After controlling for all of the above, rates rise about 6% from January to October (chart in section 3).")]),
 
   h1("2. Data-quality issues and fixes"),
   table(
@@ -82,12 +82,12 @@ const children = [
   ),
   p(""),
   image(fig("rate_per_mile.png"), 560, 238),
-  p([b("Outlier rule. "), t("A trimmed log-linear model (distance, equipment, market index, weight, quote, time) is fit three times, each time dropping rows whose residual is more than 0.30 log-points (about 35%) from the fit. The chart above shows the gap is clean: the 677 flagged loads sit far from the core. Evaluation below is reported on clean labels, with all-row numbers given for completeness.")]),
+  p([b("Outlier rule. "), t("I fit a trimmed log-linear model (distance, equipment, market index, weight, quote, time) three times. Each time, I drop rows whose residual is more than 0.30 log-points (about 35%) from the fit. What I find reassuring is how clean the gap is in the chart above: the 677 flagged loads sit far from the core, not at its edge. I report evaluation on clean labels below, and I give the all-row numbers too.")]),
 
   h1("3. Model"),
-  p([b("Why LightGBM on log(rate). "), t("Errors scale with load size, so the log target makes them comparable across a $60 and a $10,000 load. Gradient boosting captures the interactions (equipment × distance, region × direction) that a linear model misses. A Huber loss limits the effect of any outliers the filter did not catch.")]),
-  p([b("Unseen cities. "), t("City names are not used as features. The model sees only pickup and delivery coordinates, the direction of travel, crow-fly distance and circuity, so a new city is placed by where it is.")]),
-  p([b("Extrapolating time. "), t("Trees cannot predict beyond the last date they saw. I estimate a fortnight-by-fortnight time effect, smoothed over three periods, and subtract it before boosting. For November and December the model adds back the mean of the last 8 weeks (+6.1%).")]),
+  p([b("Why LightGBM on log(rate). "), t("Errors scale with load size. The log target makes them comparable between a $60 load and a $10,000 one. Gradient boosting picks up interactions that a linear model misses, like equipment × distance and region × direction. I used a Huber loss so any outliers the filter didn't catch have less pull.")]),
+  p([b("Unseen cities. "), t("The model doesn't use city names. It sees pickup and delivery coordinates, the direction of travel, crow-fly distance and circuity, so a new city is placed by where it is.")]),
+  p([b("Extrapolating time. "), t("This was the hardest part. Trees can't predict beyond the last date they saw, so a date feature wouldn't carry the drift into November. Without one, the model just learns the average level of the year, which is below where October ended. I estimate a fortnight-by-fortnight time effect, smooth it over three periods, and subtract it before boosting. For November and December, the model adds back the mean of the last 8 weeks (+6.1%).")]),
   image(fig("time_effect.png"), 560, 224),
   p("I compared three ways to carry time forward across the three backtests (MAE on clean labels):"),
   table(
@@ -100,11 +100,12 @@ const children = [
     [3960, 1350, 1350, 1350, 1350],
   ),
   p(""),
-  p("The linear trend wins one window and badly loses another because the drift paused in July–August. Carrying the recent level is never worst and keeps the bias within ±1.2%. Hyperparameter changes (leaves, learning rate, loss) moved the mean MAE by under $1, so I kept the defaults: 31 leaves, learning rate 0.03, 1,500 trees, averaged over three seeds."),
+  p("The linear trend wins one window and loses another badly, because the drift paused in July–August. Carrying the recent level is never the worst option, and it keeps the bias within ±1.2%. That's why I chose it."),
+  p("Hyperparameter changes (leaves, learning rate, loss) moved the mean MAE by under $1. I kept the defaults: 31 leaves, learning rate 0.03, 1,500 trees, averaged over three seeds."),
   image(fig("feature_importance.png"), 520, 234),
 
   h1("4. Validation and data split"),
-  p([b("Approach. "), t("Because the loads to predict are all later than the training data, I used forward-in-time (expanding window) splits. Each fold trains on every load before a cut-off and tests on the next two months, the same horizon as the real task. No test-period rows, outlier decisions or time effects leak into training.")]),
+  p([b("Approach. "), t("The loads to predict are all later than the training data, so I used forward-in-time (expanding window) splits. Each fold trains on every load before a cut-off and tests on the next two months. That's the same horizon as the real task. No test-period rows, outlier decisions or time effects leak into training.")]),
   table(
     ["Train window → test", "Train rows", "Test rows", "MAE", "RMSE", "MAPE", "Bias", "Baseline MAPE"],
     [
@@ -116,18 +117,18 @@ const children = [
   ),
   p(""),
   image(fig("backtests.png"), 560, 224),
-  p([b("Two extra checks. "), t("(1) Unseen cities: I removed all loads touching 8 random cities from training and tested on those cities in Sep–Oct (2,122 loads). MAE was $48 (2.0%), close to the $45 for the same period, so new cities in validation should be predicted well. (2) A random 5-fold split gives $33 MAE (1.4%). That number is optimistic because it lets the model see loads from the same days it is tested on, which is not possible in practice. I report it only to show the gap.")]),
-  p([b("Including corrupted labels. "), t("On all rows, MAE is $101–116 per fold. The difference comes almost entirely from the 1.4% of corrupted rates, which no model can predict. The median absolute error is about the same either way (1.3–2.0%).")]),
-  p([b("Final fit. "), t("The submitted model is trained on all 47,323 clean loads from January to October and predicts every validation load and every December row.")]),
+  p([b("Two extra checks. "), t("First, unseen cities. I removed all loads touching 8 random cities from training and tested on those cities in Sep–Oct (2,122 loads). MAE was $48 (2.0%), close to the $45 for the same period, so the new cities in validation should be fine. Second, a random 5-fold split gives $33 MAE (1.4%). That number looks better, but it's optimistic: the model sees loads from the same days it's tested on, which can't happen in practice. I only report it to show the gap.")]),
+  p([b("Including corrupted labels. "), t("On all rows, MAE is $101–116 per fold. Almost all of the difference comes from the 1.4% of corrupted rates, which no model can predict. The median absolute error is about the same either way (1.3–2.0%).")]),
+  p([b("Final fit. "), t("The submitted model trains on all 47,323 clean loads from January to October. It predicts every validation load and every December row.")]),
 
   h1("5. December chart"),
-  p("The chart below is produced by the provided score.py. The inputs are fixed (Lexington to Fort Wayne, 360 miles, Dry Van, 32,000 lb) and only the date changes. Predictions range from $826 to $841 ($2.29–$2.34 per mile). The weekly wave follows the market index's 7-day cycle on those dates in validation.csv, and the level matches the recent Dry Van loads on this lane in training ($778–$865 in Aug–Oct)."),
+  p("The provided score.py produced this chart. The inputs are fixed (Lexington to Fort Wayne, 360 miles, Dry Van, 32,000 lb) and only the date changes. Predictions range from $826 to $841 ($2.29–$2.34 per mile). A quick sanity check on the level: the recent Dry Van loads on this lane in training were $778–$865 (Aug–Oct), so the model sits right in that range. The weekly wave comes from the market index's 7-day cycle on those dates in validation.csv."),
   image(path.join(dir, "..", "scorer_results", "candidate_december.png"), 600, 267),
 
   h1("6. Limitations"),
-  bullet("The November–December time level is an assumption (last 8 weeks persist). If December has a holiday surge, it is not in the training data and the model will not see it."),
-  bullet("The outlier filter assumes corrupted labels are random errors. If the scoring data has the same corruption, the predictions for those rows will be wrong by design."),
-  bullet("The December rows have no quote signal, so a neutral value (2.05, close to the training median) is used."),
+  bullet("The Nov–Dec time level is an assumption (last 8 weeks persist). A December holiday surge isn't in the training data, so the model won't see it."),
+  bullet("The outlier filter assumes corrupted labels are random errors. If the scoring data has the same corruption, those rows will be wrong by design."),
+  bullet("December rows have no quote signal. I used a neutral 2.05, close to the training median."),
 ];
 
 const doc = new Document({
