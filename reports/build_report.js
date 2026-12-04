@@ -55,18 +55,17 @@ const children = [
   p([new TextRun({ text: "Machine Learning Engineer assessment, Alain Lambert Niyonema, December 2026", color: "555555" })]),
 
   h1("Summary"),
-  p("My model predicts posted rates with a mean absolute error of $45–65 (1.8–2.8%) on the two months after each training cut-off. A simple $/mile baseline scores $154–175 (8–9%) on the same months. The final model is a LightGBM ensemble on log(rate). Before training it, I removed corrupted labels and a slow time drift. I predicted all 12,000 validation loads and the 31 December rows, and both files pass the provided score.py."),
+  p("My model predicts posted rates with a mean absolute error of $45–65 (1.8–2.8%) on the two months after each training cut-off. A simple $/mile baseline scores $154–175 (8–9%) on the same months. The final model is a LightGBM ensemble on log(rate). Before training it, I removed corrupted labels and a slow time drift. I predicted every load: that's 12,000 validation loads plus the 31 December rows. Both files pass the provided score.py."),
 
   h1("1. What the data looks like"),
   p("The labeled data has 48,000 loads from 1 Jan to 31 Oct 2025. They cover 64 cities, 4,014 lanes and three equipment types: Dry Van 57%, Reefer 25% and Flatbed 18%."),
   p("The first thing I checked was the dates, and it changed how I approached everything else. The 12,000 loads I have to predict are dated 1 Nov to 31 Dec 2025, all after the training data ends. So this isn't interpolation. It's a forecasting problem. And 8 cities in validation (Allentown, Charlotte, Chicago, Jackson, Knoxville, Laredo, Norfolk, San Diego) never appear in training. They touch 1,447 validation loads, about 12%."),
-  p("The other findings are easier to list:"),
-  bullet([b("Distance dominates. "), t("log(rate) is close to 0.88 × log(distance). Reefer costs about 12% more than Dry Van, and Flatbed about 8% more.")]),
-  bullet([b("Market index matters per load. "), t("Each load has its own index around a shared daily level. That level moves seasonally (0.77–1.40) and on a 7-day cycle. Rates move about 0.14% for each 1% change in the index.")]),
-  bullet([b("Quote signal has a U-shaped effect. "), t("Rates rise when it's far from about 2.05 in either direction, so I use the squared distance from 2.05 as a feature.")]),
-  bullet([b("A time drift remains. "), t("After controlling for all of the above, rates rise about 6% from January to October (chart in section 3).")]),
+  p("Distance dominates: log(rate) is close to 0.88 × log(distance). Reefer costs about 12% more than Dry Van, and Flatbed about 8% more."),
+  p("The market index matters per load, not just per day. Each load has its own index around a shared daily level, and that level moves seasonally (0.77–1.40) and on a 7-day cycle. Rates move about 0.14% for each 1% change in the index. Quote signal behaves differently. Its effect is U-shaped: rates rise when it's far from about 2.05 in either direction, so I use the squared distance from 2.05 as a feature."),
+  p("After controlling for all of that, a time drift remains. Rates rise about 6% from January to October (chart in section 3)."),
 
   h1("2. Data-quality issues and fixes"),
+  p("Before I could train anything, I had to fix these issues in the data."),
   table(
     ["Issue", "Rows", "Fix"],
     [
@@ -82,12 +81,12 @@ const children = [
   ),
   p(""),
   image(fig("rate_per_mile.png"), 560, 238),
-  p([b("Outlier rule. "), t("I fit a trimmed log-linear model (distance, equipment, market index, weight, quote, time) three times. Each time, I drop rows whose residual is more than 0.30 log-points (about 35%) from the fit. What I find reassuring is how clean the gap is in the chart above: the 677 flagged loads sit far from the core, not at its edge. I report evaluation on clean labels below, and I give the all-row numbers too.")]),
+  p("For the outliers, I fit a trimmed log-linear model (distance, equipment, market index, weight, quote, time) three times. Each time, I drop rows whose residual is more than 0.30 log-points (about 35%) from the fit. The gap in the chart above is clean: the 677 flagged loads sit far from the core, not at its edge. I report evaluation on clean labels below, and I give the all-row numbers too."),
 
   h1("3. Model"),
-  p([b("Why LightGBM on log(rate). "), t("Errors scale with load size. The log target makes them comparable between a $60 load and a $10,000 one. Gradient boosting picks up interactions that a linear model misses, like equipment × distance and region × direction. I used a Huber loss so any outliers the filter didn't catch have less pull.")]),
-  p([b("Unseen cities. "), t("The model doesn't use city names. It sees pickup and delivery coordinates, the direction of travel, crow-fly distance and circuity, so a new city is placed by where it is.")]),
-  p([b("Extrapolating time. "), t("This was the hardest part. Trees can't predict beyond the last date they saw, so a date feature wouldn't carry the drift into November. Without one, the model just learns the average level of the year, which is below where October ended. I estimate a fortnight-by-fortnight time effect, smooth it over three periods, and subtract it before boosting. For November and December, the model adds back the mean of the last 8 weeks (+6.1%).")]),
+  p("I trained LightGBM on log(rate) because errors scale with load size. The log target makes them comparable between a $60 load and a $10,000 one. Gradient boosting picks up interactions that a linear model misses, like equipment × distance and region × direction. I used a Huber loss so any outliers the filter didn't catch have less pull."),
+  p("City names aren't features. The model sees pickup and delivery coordinates, the direction of travel, crow-fly distance and circuity, so a new city is placed by where it is."),
+  p("Extrapolating time was the hardest part. Trees can't predict beyond the last date they saw, so a date feature wouldn't carry the drift into November. Without one, the model just learns the average level of the year, which is below where October ended. I estimate a fortnight-by-fortnight time effect, smooth it over three periods, and subtract it before boosting. For November and December, the model adds back the mean of the last 8 weeks (+6.1%)."),
   image(fig("time_effect.png"), 560, 224),
   p("I compared three ways to carry time forward across the three backtests (MAE on clean labels):"),
   table(
@@ -100,12 +99,12 @@ const children = [
     [3960, 1350, 1350, 1350, 1350],
   ),
   p(""),
-  p("The linear trend wins one window and loses another badly, because the drift paused in July–August. Carrying the recent level is never the worst option, and it keeps the bias within ±1.2%. That's why I chose it."),
-  p("Hyperparameter changes (leaves, learning rate, loss) moved the mean MAE by under $1. I kept the defaults: 31 leaves, learning rate 0.03, 1,500 trees, averaged over three seeds."),
+  p("The linear trend wins one window and loses another badly. The drift paused in July–August. Carrying the recent level is never the worst option, and it keeps the bias within ±1.2%."),
+  p("Tuning barely mattered. Changes to leaves, learning rate and loss moved the mean MAE by under $1, so I kept the defaults: 31 leaves, learning rate 0.03, 1,500 trees, averaged over three seeds."),
   image(fig("feature_importance.png"), 520, 234),
 
   h1("4. Validation and data split"),
-  p([b("Approach. "), t("The loads to predict are all later than the training data, so I used forward-in-time (expanding window) splits. Each fold trains on every load before a cut-off and tests on the next two months. That's the same horizon as the real task. No test-period rows, outlier decisions or time effects leak into training.")]),
+  p("The loads to predict all come after the training data, so I used forward-in-time (expanding window) splits. Each fold trains on every load before a cut-off and tests on the next two months. That's the same horizon as the real task. No test-period rows, outlier decisions or time effects leak into training."),
   table(
     ["Train window → test", "Train rows", "Test rows", "MAE", "RMSE", "MAPE", "Bias", "Baseline MAPE"],
     [
@@ -117,9 +116,10 @@ const children = [
   ),
   p(""),
   image(fig("backtests.png"), 560, 224),
-  p([b("Two extra checks. "), t("First, unseen cities. I removed all loads touching 8 random cities from training and tested on those cities in Sep–Oct (2,122 loads). MAE was $48 (2.0%), close to the $45 for the same period, so the new cities in validation should be fine. Second, a random 5-fold split gives $33 MAE (1.4%). That number looks better, but it's optimistic: the model sees loads from the same days it's tested on, which can't happen in practice. I only report it to show the gap.")]),
-  p([b("Including corrupted labels. "), t("On all rows, MAE is $101–116 per fold. Almost all of the difference comes from the 1.4% of corrupted rates, which no model can predict. The median absolute error is about the same either way (1.3–2.0%).")]),
-  p([b("Final fit. "), t("The submitted model trains on all 47,323 clean loads from January to October. It predicts every validation load and every December row.")]),
+  p("I ran two extra checks. The first was unseen cities. I removed all loads touching 8 random cities from training and tested on those cities in Sep–Oct (2,122 loads). MAE was $48 (2.0%), close to the $45 for the same period, so the new cities in validation should be fine."),
+  p("The second was a random 5-fold split, which gives $33 MAE (1.4%). It looks better. But it's optimistic: the model sees loads from the same days it's tested on, which can't happen in practice. I only report it to show the gap."),
+  p("With corrupted labels included, MAE is $101–116 per fold. Almost all of the difference comes from the 1.4% of corrupted rates, which no model can predict. The median absolute error is about the same either way (1.3–2.0%)."),
+  p("The submitted model trains on all 47,323 clean loads from January to October. It predicts every validation load and every December row."),
 
   h1("5. December chart"),
   p("The provided score.py produced this chart. The inputs are fixed (Lexington to Fort Wayne, 360 miles, Dry Van, 32,000 lb) and only the date changes. Predictions range from $826 to $841 ($2.29–$2.34 per mile). A quick sanity check on the level: the recent Dry Van loads on this lane in training were $778–$865 (Aug–Oct), so the model sits right in that range. The weekly wave comes from the market index's 7-day cycle on those dates in validation.csv."),

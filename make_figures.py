@@ -96,7 +96,8 @@ def main() -> None:
         axis.text(xi + 0.19, value + 3, f"${value:.0f}", ha="center", fontsize=9, color=TEXT)
     axis.set_xticks(x, [f"Test {s}" for s in short])
     axis.set_ylabel("MAE ($), clean labels", color=MUTED)
-    axis.legend(frameon=False, fontsize=9)
+    axis.set_ylim(0, max(base_mae) * 1.3)
+    axis.legend(frameon=False, fontsize=9, loc="upper center", ncol=2)
     style(axis, "Forward-in-time backtests: error on the next two months")
     save(figure, "backtests.png")
 
