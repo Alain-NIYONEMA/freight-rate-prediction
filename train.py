@@ -131,7 +131,10 @@ def main() -> None:
     december_raw["predicted_rate"] = np.round(final.predict(december), 2)
     december_raw.to_csv(december_path, index=False)
 
-    (report_dir / "metrics.json").write_text(json.dumps(summary, indent=2))
+    metrics_path = report_dir / "metrics.json"
+    if args.skip_evaluation and metrics_path.exists():
+        summary = {**json.loads(metrics_path.read_text()), **summary}
+    metrics_path.write_text(json.dumps(summary, indent=2))
     print(f"Wrote {args.predictions_out} ({len(out):,} rows) and filled {december_path}")
 
 

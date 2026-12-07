@@ -15,7 +15,9 @@ python score.py --predictions validation_predictions.csv --december-predictions 
 python make_figures.py
 ```
 
-`train.py` runs the backtests, fits the final model on all of `data/train_test.csv`, writes `validation_predictions.csv`, fills `data/december_chart_inputs.csv`, and saves metrics to `reports/metrics.json`. Add `--skip-evaluation` to fit and predict only (about 15 seconds).
+On macOS, LightGBM needs OpenMP. Install it first with `brew install libomp`, or `import lightgbm` fails.
+
+`train.py` runs the backtests, fits the final model on all of `data/train_test.csv`, writes `validation_predictions.csv`, fills `data/december_chart_inputs.csv`, and saves metrics to `reports/metrics.json`. The full run takes about 5 minutes. Add `--skip-evaluation` to fit and predict only (about 45 seconds). That keeps the backtest results already in `reports/metrics.json`.
 
 ## Results
 

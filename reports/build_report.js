@@ -31,21 +31,21 @@ const borders = { top: border, bottom: border, left: border, right: border };
 
 function table(header, rows, widths, leftCols = [0]) {
   const total = widths.reduce((a, c) => a + c, 0);
-  const cell = (text, i, head) =>
+  const cell = (text, i, head, keepNext = true) =>
     new TableCell({
       width: { size: widths[i], type: WidthType.DXA },
       borders,
       shading: head ? { fill: "E8F0FB", type: ShadingType.CLEAR, color: "auto" } : undefined,
       margins: { top: 60, bottom: 60, left: 100, right: 100 },
-      children: [new Paragraph({ alignment: leftCols.includes(i) ? AlignmentType.LEFT : AlignmentType.RIGHT,
+      children: [new Paragraph({ keepNext, alignment: leftCols.includes(i) ? AlignmentType.LEFT : AlignmentType.RIGHT,
         children: [new TextRun({ text, bold: head, size: 19 })] })],
     });
   return new Table({
     width: { size: total, type: WidthType.DXA },
     columnWidths: widths,
     rows: [
-      new TableRow({ tableHeader: true, children: header.map((h, i) => cell(h, i, true)) }),
-      ...rows.map((r) => new TableRow({ children: r.map((c, i) => cell(c, i, false)) })),
+      new TableRow({ tableHeader: true, cantSplit: true, children: header.map((h, i) => cell(h, i, true)) }),
+      ...rows.map((r, n) => new TableRow({ cantSplit: true, children: r.map((c, i) => cell(c, i, false, n < rows.length - 1)) })),
     ],
   });
 }
